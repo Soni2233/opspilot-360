@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpsPilot 360 — Manager Console</title>
+  <style>
+    :root {
+      --navy: #1B365D; --slate: #2C5282; --teal: #0D9488;
+      --bg: #F1F5F9; --card: #FFFFFF; --border: #CBD5E1; --text: #1E293B; --muted: #64748B;
+      --green-bg: #DCFCE7; --green-fg: #166534;
+      --yellow-bg: #FEF9C3; --yellow-fg: #854D0E;
+      --red-bg: #FEE2E2; --red-fg: #991B1B;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
+    .topbar { background: var(--navy); color: #FFF; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .topbar h1 { margin: 0; font-size: 18px; }
+    .topbar .sub { font-size: 12px; opacity: 0.85; }
+    .nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav-link { color: #FFF; text-decoration: none; font-size: 12px; background: rgba(255,255,255,0.12); padding: 5px 10px; border-radius: 6px; }
+    .badge { background: rgba(255,255,255,0.2); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .tabs { background: #FFF; border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn { background: none; border: none; padding: 11px 15px; font-weight: 600; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; }
+    .tab-btn.active { color: var(--navy); border-bottom-color: var(--teal); }
+    .container { max-width: 1050px; margin: 16px auto; padding: 0 14px 28px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-bottom: 16px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .kpi .label { font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .kpi .val { font-size: 20px; font-weight: 700; margin-top: 4px; color: var(--navy); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--navy); border-bottom: 1px solid #E2E8F0; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #E2E8F0; vertical-align: middle; }
+    th { background: #F8FAFC; font-weight: 700; font-size: 11px; text-transform: uppercase; color: #334155; }
+    .pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .pill-green { background: var(--green-bg); color: var(--green-fg); }
+    .pill-yellow { background: var(--yellow-bg); color: var(--yellow-fg); }
+    .pill-red { background: var(--red-bg); color: var(--red-fg); }
+    .pill-gray { background: #E2E8F0; color: #475569; }
+    .btn { background: var(--teal); color: #FFF; border: none; padding: 7px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 12px; }
+    .btn-secondary { background: #475569; }
+    .btn-danger { background: #DC2626; }
+    .btn-sm { padding: 5px 9px; font-size: 11px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .drawer { background: #F8FAFC; border: 1px solid #93C5FD; border-radius: 8px; padding: 14px; margin-top: 12px; display: none; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { font-weight: 600; font-size: 12px; display: block; margin-bottom: 4px; }
+    textarea, input[type="text"], select { width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 13px; }
+    .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .msg { padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; display: none; font-weight: 600; }
+    .msg.ok { background: var(--green-bg); color: var(--green-fg); display: block; }
+    .msg.err { background: var(--red-bg); color: var(--red-fg); display: block; }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } .form-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>OpsPilot 360 — Manager Operations Console</h1>
+      <div class="sub">Team Task Monitoring, Completion Verification, Issue Acknowledgements &amp; Pending Task Report</div>
+    </div>
+    <div class="nav-right">
+      <span id="navLinks"></span>
+      <div id="mgrBadge" class="badge">Authenticating...</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('overview', this)">Overview &amp; All Tasks</button>
+    <button class="tab-btn" onclick="switchTab('verify', this)">Verify Completions</button>
+    <button class="tab-btn" onclick="switchTab('issues', this)">Issues &amp; Escalation History</button>
+    <button class="tab-btn" onclick="switchTab('report', this)">Pending Task Report</button>
+  </div>
+
+  <div class="container">
+    <div id="globalMsg" class="msg"></div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">Assigned</div><div id="kAssigned" class="val">0</div></div>
+      <div class="kpi"><div class="label">Completed</div><div id="kCompleted" class="val" style="color:#166534;">0</div></div>
+      <div class="kpi"><div class="label">Pending</div><div id="kPending" class="val" style="color:#854D0E;">0</div></div>
+      <div class="kpi"><div class="label">Overdue</div><div id="kOverdue" class="val" style="color:#991B1B;">0</div></div>
+      <div class="kpi"><div class="label">Verify Queue</div><div id="kVerify" class="val" style="color:#854D0E;">0</div></div>
+      <div class="kpi"><div class="label">Pending Ack</div><div id="kPendAck" class="val" style="color:#854D0E;">0</div></div>
+      <div class="kpi"><div class="label">Acknowledged</div><div id="kAcked" class="val" style="color:#166534;">0</div></div>
+      <div class="kpi"><div class="label">Leadership Esc</div><div id="kEsc" class="val" style="color:#991B1B;">0</div></div>
+    </div>
+
+    <!-- TAB 1: OVERVIEW & ALL TASKS -->
+    <div id="tab-overview" class="panel active">
+      <div class="card">
+        <h2><span>Employee-Wise Performance</span><button class="btn btn-sm btn-secondary" onclick="loadSummary()">Refresh</button></h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Employee</th><th>Assigned</th><th>Pending</th><th>Overdue</th><th>Completed</th><th>On-Time %</th><th>Verify Queue</th><th>Open Escalations</th></tr>
+            </thead>
+            <tbody id="empStatsBody"><tr><td colspan="8">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>All Employee Tasks</span>
+          <div class="filters">
+            <select id="taskStatusFilter" style="width:auto;" onchange="renderAllTasks()">
+              <option value="ALL">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Overdue">Overdue</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+            <select id="taskEmpFilter" style="width:auto;" onchange="renderAllTasks()">
+              <option value="ALL">All Employees</option>
+            </select>
+          </div>
+        </h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Task ID</th><th>Task Name</th><th>Priority</th><th>Employee</th><th>Cycle ID</th><th>Due (IST)</th><th>Status</th><th>Last Verification</th><th>Last Completed</th></tr>
+            </thead>
+            <tbody id="tasksBody"><tr><td colspan="9">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: VERIFY COMPLETIONS -->
+    <div id="tab-verify" class="panel">
+      <div class="card">
+        <h2>
+          <span>Verify Submitted Completions (Approve or Reject)</span>
+          <label style="display:inline;font-weight:normal;">
+            <input type="checkbox" id="pendingVerifyOnlyChk" onchange="renderCompletions()" /> Pending Verification Only
+          </label>
+        </h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Task &amp; Cycle</th><th>Employee</th><th>Completed (IST)</th><th>Ticket / Proof &amp; Remarks</th><th>Timeliness</th><th>Verification</th><th>Action</th></tr>
+            </thead>
+            <tbody id="completionsBody"><tr><td colspan="8">Loading...</td></tr></tbody>
+          </table>
+        </div>
+
+        <div id="verifyDrawer" class="drawer">
+          <h3 style="margin:0 0 10px;font-size:14px;color:#1B365D;">Verify / Reject Completion: <span id="verTargetLabel"></span></h3>
+          <form onsubmit="submitVerification(event)">
+            <input type="hidden" id="verCompId" />
+            <div class="form-grid">
+              <div>
+                <label for="verDecision">Decision *</label>
+                <select id="verDecision">
+                  <option value="Verified">Verified (Approve)</option>
+                  <option value="Rejected">Rejected (Rework Required)</option>
+                </select>
+              </div>
+              <div>
+                <label for="verRemarks">Manager Verification Remarks *</label>
+                <input type="text" id="verRemarks" required placeholder="Verified ticket proof / Missing screenshot..." />
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
+              <button type="button" class="btn btn-secondary" onclick="closeVerify()">Cancel</button>
+              <button id="verSubmitBtn" type="submit" class="btn">Save Verification</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ISSUES & ESCALATIONS -->
+    <div id="tab-issues" class="panel">
+      <div class="card">
+        <h2>
+          <span>SLA Violations, Escalation History &amp; Manager Acknowledgements</span>
+          <label style="display:inline;font-weight:normal;">
+            <input type="checkbox" id="openOnlyChk" checked onchange="renderIssues()" /> Open Issues Only
+          </label>
+        </h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Esc ID</th><th>Task &amp; Cycle</th><th>Priority</th><th>Employee</th><th>Due (IST)</th><th>Overdue (h)</th><th>Issue Status</th><th>Delivery</th><th>Ack Status</th><th>Action</th></tr>
+            </thead>
+            <tbody id="issuesBody"><tr><td colspan="10">Loading...</td></tr></tbody>
+          </table>
+        </div>
+
+        <div id="ackDrawer" class="drawer">
+          <h3 style="margin:0 0 10px;font-size:14px;color:#1B365D;">Acknowledge Overdue Issue: <span id="ackTargetLabel"></span></h3>
+          <form onsubmit="submitAck(event)">
+            <input type="hidden" id="ackCycleId" />
+            <div class="form-grid">
+              <div>
+                <label for="ackComments">Manager Comments *</label>
+                <textarea id="ackComments" rows="2" required placeholder="Reason for delay / employee status update..."></textarea>
+              </div>
+              <div>
+                <label for="ackAction">Action Taken *</label>
+                <textarea id="ackAction" rows="2" required placeholder="Follow-up call scheduled, escalated blocker..."></textarea>
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
+              <button type="button" class="btn btn-secondary" onclick="closeAck()">Cancel</button>
+              <button id="ackSubmitBtn" type="submit" class="btn">Confirm Acknowledgement</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: PENDING TASK REPORT -->
+    <div id="tab-report" class="panel">
+      <div class="card">
+        <h2>
+          <span>Employee Pending Task Report</span>
+          <div class="filters">
+            <select id="repEmp" style="width:auto;"><option value="ALL">All Employees</option></select>
+            <select id="repStatus" style="width:auto;">
+              <option value="ALL">Pending &amp; Overdue</option>
+              <option value="Overdue">Overdue Only</option>
+              <option value="Pending">Pending Only</option>
+            </select>
+            <select id="repPrio" style="width:auto;">
+              <option value="ALL">All Priorities</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <button class="btn" onclick="loadPendingReport()">Generate Report</button>
+            <button class="btn btn-secondary" onclick="downloadReportCsv()">Download CSV</button>
+          </div>
+        </h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Task ID</th><th>Task Name</th><th>Priority</th><th>Employee</th><th>Cycle ID</th><th>Due (IST)</th><th>Status</th><th>Hours Left</th><th>Notification State</th><th>Last Verification</th></tr>
+            </thead>
+            <tbody id="reportBody"><tr><td colspan="10">Click Generate Report to load live data.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let summary = null;
+    let lastReportCsv = '';
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('active'); });
+      document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+      if (name === 'report') loadPendingReport();
+    }
+
+    function showMsg(txt, isErr) {
+      const el = document.getElementById('globalMsg');
+      el.textContent = txt;
+      el.className = 'msg ' + (isErr ? 'err' : 'ok');
+    }
+
+    function statusPill(text) {
+      const span = document.createElement('span');
+      const low = String(text || '').toLowerCase();
+      let cls = 'pill-yellow';
+      if (low.indexOf('verified') !== -1 || low.indexOf('resolved') !== -1 || low.indexOf('acknowledged') !== -1 || low === 'on time') cls = 'pill-green';
+      if (low.indexOf('overdue') !== -1 || low.indexOf('leadership') !== -1 || low.indexOf('rejected') !== -1 || low === 'high') cls = 'pill-red';
+      if (low === 'inactive' || low === 'low') cls = 'pill-gray';
+      span.className = 'pill ' + cls;
+      span.textContent = text || '—';
+      return span;
+    }
+
+    function loadSummary() {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            document.getElementById('mgrBadge').textContent = 'Access Denied';
+            showMsg(res && res.message ? res.message : 'Authorization failed.', true);
+            return;
+          }
+          summary = res;
+          document.getElementById('mgrBadge').textContent = res.actor.name + ' (' + res.actor.role + ')';
+          renderNavLinks(res.navUrls || {});
+          document.getElementById('kAssigned').textContent = res.kpis.totalAssigned;
+          document.getElementById('kCompleted').textContent = res.kpis.completedTotal;
+          document.getElementById('kPending').textContent = res.kpis.pending;
+          document.getElementById('kOverdue').textContent = res.kpis.overdue;
+          document.getElementById('kVerify').textContent = res.kpis.pendingVerification;
+          document.getElementById('kPendAck').textContent = res.kpis.pendingAck;
+          document.getElementById('kAcked').textContent = res.kpis.acknowledged;
+          document.getElementById('kEsc').textContent = res.kpis.leadershipEscalated;
+
+          populateEmpFilters(res.employeeStats || []);
+          renderEmpStats(res.employeeStats || []);
+          renderAllTasks();
+          renderCompletions();
+          renderIssues();
+        })
+        .withFailureHandler(function (err) {
+          showMsg('Error loading manager console: ' + (err && err.message ? err.message : err), true);
+        })
+        .api_getManagerConsoleData();
+    }
+
+    function renderNavLinks(urls) {
+      const span = document.getElementById('navLinks');
+      span.innerHTML = '';
+      function addLink(href, label) {
+        if (!href) return;
+        const a = document.createElement('a');
+        a.href = href;
+        a.target = '_top';
+        a.className = 'nav-link';
+        a.textContent = label;
+        span.appendChild(a);
+      }
+      addLink(urls.employee, 'Employee Portal');
+      addLink(urls.admin, 'Admin Console');
+    }
+
+    function populateEmpFilters(stats) {
+      ['taskEmpFilter', 'repEmp'].forEach(function (id) {
+        const sel = document.getElementById(id);
+        const cur = sel.value;
+        sel.innerHTML = '<option value="ALL">All Employees</option>';
+        stats.forEach(function (s) {
+          const o = document.createElement('option');
+          o.value = s.email; o.textContent = s.name;
+          sel.appendChild(o);
+        });
+        if (cur && stats.some(function (s) { return s.email === cur; })) sel.value = cur;
+      });
+    }
+
+    function renderEmpStats(stats) {
+      const tbody = document.getElementById('empStatsBody');
+      tbody.innerHTML = '';
+      stats.forEach(function (s) {
+        const tr = document.createElement('tr');
+        [s.name + ' (' + s.email + ')', s.assigned, s.pending, s.overdue, s.completed, s.onTimeRate + '%', s.pendingVerification, s.openEscalations].forEach(function (v) {
+          const td = document.createElement('td'); td.textContent = String(v); tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAllTasks() {
+      if (!summary) return;
+      const stFilter = document.getElementById('taskStatusFilter').value;
+      const empFilter = document.getElementById('taskEmpFilter').value;
+      const items = summary.tasks.filter(function (t) {
+        if (stFilter !== 'ALL' && t.currentStatus !== stFilter) return false;
+        if (empFilter !== 'ALL' && t.employeeEmail !== empFilter) return false;
+        return true;
+      });
+      const tbody = document.getElementById('tasksBody');
+      tbody.innerHTML = '';
+      items.forEach(function (t) {
+        const tr = document.createElement('tr');
+        [t.taskId, t.taskName].forEach(function (v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+        const tdPr = document.createElement('td'); tdPr.appendChild(statusPill(t.priority)); tr.appendChild(tdPr);
+        [t.employeeName, t.currentCycleId, t.currentDueDisplay].forEach(function (v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+        const tdSt = document.createElement('td'); tdSt.appendChild(statusPill(t.currentStatus)); tr.appendChild(tdSt);
+        const tdV = document.createElement('td');
+        if (t.lastVerificationStatus) tdV.appendChild(statusPill(t.lastVerificationStatus)); else tdV.textContent = '—';
+        tr.appendChild(tdV);
+        const tdLast = document.createElement('td'); tdLast.textContent = t.lastCompletedDisplay || '—'; tr.appendChild(tdLast);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderCompletions() {
+      if (!summary) return;
+      const onlyPend = document.getElementById('pendingVerifyOnlyChk').checked;
+      const items = (summary.recentCompletions || []).filter(function (c) {
+        return !onlyPend || c.verificationStatus === 'Pending Verification';
+      });
+      const tbody = document.getElementById('completionsBody');
+      tbody.innerHTML = '';
+      if (!items.length) {
+        const tr = document.createElement('tr'); const td = document.createElement('td');
+        td.colSpan = 8; td.textContent = 'No completion records match filter.'; tr.appendChild(td); tbody.appendChild(tr); return;
+      }
+      items.forEach(function (c) {
+        const tr = document.createElement('tr');
+        [c.completionId, c.taskName + ' [' + c.cycleId + ']', c.employeeName, c.completedAtDisplay].forEach(function (v) {
+          const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+        });
+        const tdProof = document.createElement('td');
+        const mainRef = (c.ticketId && c.ticketId !== 'N/A (Daily Task)' ? ('Ticket: ' + c.ticketId) : 'WhatsApp Ref') + ': ' + (c.proofRef || '—');
+        tdProof.textContent = mainRef + (c.remarks ? ' | Remarks: ' + c.remarks : '');
+        if (c.driveFileUrl) {
+          const a = document.createElement('a'); a.href = c.driveFileUrl; a.target = '_blank'; a.style.display = 'block'; a.textContent = 'Open Drive Proof';
+          tdProof.appendChild(a);
+        }
+        tr.appendChild(tdProof);
+
+        const tdT = document.createElement('td'); tdT.appendChild(statusPill(c.timeliness)); tr.appendChild(tdT);
+        const tdV = document.createElement('td'); tdV.appendChild(statusPill(c.verificationStatus));
+        if (c.managerRemarks) {
+          const m = document.createElement('div'); m.style.fontSize = '11px'; m.textContent = c.managerRemarks; tdV.appendChild(m);
+        }
+        tr.appendChild(tdV);
+
+        const tdAct = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-sm'; btn.textContent = 'Verify / Reject';
+        btn.onclick = function () { openVerify(c); };
+        tdAct.appendChild(btn);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openVerify(comp) {
+      document.getElementById('verCompId').value = comp.completionId;
+      document.getElementById('verTargetLabel').textContent = comp.completionId + ' — ' + comp.taskName + ' (' + comp.employeeName + ')';
+      document.getElementById('verDecision').value = comp.verificationStatus === 'Rejected' ? 'Rejected' : 'Verified';
+      document.getElementById('verRemarks').value = comp.managerRemarks || '';
+      document.getElementById('verifyDrawer').style.display = 'block';
+      document.getElementById('verifyDrawer').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function closeVerify() { document.getElementById('verifyDrawer').style.display = 'none'; }
+
+    function submitVerification(ev) {
+      ev.preventDefault();
+      const btn = document.getElementById('verSubmitBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false; btn.textContent = 'Save Verification';
+          if (!res || !res.ok) return showMsg(res ? res.message : 'Verification failed.', true);
+          closeVerify();
+          showMsg('Saved ' + res.decision + ' for ' + res.completionId + ' by ' + res.verifiedBy, false);
+          loadSummary();
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false; btn.textContent = 'Save Verification';
+          showMsg('Error: ' + err.message, true);
+        })
+        .api_verifyCompletion({
+          completionId: document.getElementById('verCompId').value,
+          decision: document.getElementById('verDecision').value,
+          remarks: document.getElementById('verRemarks').value.trim()
+        });
+    }
+
+    function renderIssues() {
+      if (!summary) return;
+      const openOnly = document.getElementById('openOnlyChk').checked;
+      const items = summary.escalations.filter(function (e) { return !openOnly || e.issueStatus !== 'Resolved'; });
+      const tbody = document.getElementById('issuesBody');
+      tbody.innerHTML = '';
+      if (!items.length) {
+        const tr = document.createElement('tr'); const td = document.createElement('td');
+        td.colSpan = 10; td.textContent = 'No matching issues.'; tr.appendChild(td); tbody.appendChild(tr); return;
+      }
+      items.forEach(function (e) {
+        const tr = document.createElement('tr');
+        [e.escalationId, e.taskName + ' [' + e.cycleId + ']'].forEach(function (v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+        const tdPr = document.createElement('td'); tdPr.appendChild(statusPill(e.priority || 'Medium')); tr.appendChild(tdPr);
+        [e.employeeName, e.dueDisplay, Number(e.overdueHours).toFixed(1)].forEach(function (v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+        const tdSt = document.createElement('td'); tdSt.appendChild(statusPill(e.issueStatus)); tr.appendChild(tdSt);
+        const tdDel = document.createElement('td'); tdDel.textContent = e.deliveryMode || '—'; tr.appendChild(tdDel);
+        const tdAck = document.createElement('td'); tdAck.appendChild(statusPill(e.mgrAckStatus));
+        if (e.mgrAckBy) {
+          const small = document.createElement('div'); small.style.fontSize = '11px'; small.style.color = '#64748B'; small.textContent = e.mgrAckBy;
+          tdAck.appendChild(small);
+        }
+        tr.appendChild(tdAck);
+
+        const tdAct = document.createElement('td');
+        if (e.issueStatus !== 'Resolved') {
+          const btn = document.createElement('button');
+          btn.className = 'btn btn-sm'; btn.textContent = e.mgrAckStatus === 'Acknowledged' ? 'Update Ack' : 'Acknowledge';
+          btn.onclick = function () { openAck(e); };
+          tdAct.appendChild(btn);
+        } else {
+          tdAct.textContent = e.actionTaken || 'Resolved';
+        }
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openAck(issue) {
+      document.getElementById('ackCycleId').value = issue.cycleId;
+      document.getElementById('ackTargetLabel').textContent = issue.escalationId + ' — ' + issue.taskName + ' (' + issue.employeeName + ')';
+      document.getElementById('ackComments').value = issue.mgrComments || '';
+      document.getElementById('ackAction').value = issue.actionTaken || '';
+      document.getElementById('ackDrawer').style.display = 'block';
+      document.getElementById('ackDrawer').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function closeAck() { document.getElementById('ackDrawer').style.display = 'none'; }
+
+    function submitAck(ev) {
+      ev.preventDefault();
+      const btn = document.getElementById('ackSubmitBtn');
+      btn.disabled = true; btn.textContent = 'Saving...';
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false; btn.textContent = 'Confirm Acknowledgement';
+          if (!res || !res.ok) return showMsg(res ? res.message : 'Failed to acknowledge.', true);
+          closeAck();
+          showMsg('Acknowledged ' + res.escalationId + ' by ' + res.ackBy + ' at ' + res.ackAtDisplay, false);
+          loadSummary();
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false; btn.textContent = 'Confirm Acknowledgement';
+          showMsg('Error: ' + err.message, true);
+        })
+        .api_acknowledgeIssue({
+          cycleId: document.getElementById('ackCycleId').value,
+          comments: document.getElementById('ackComments').value.trim(),
+          actionTaken: document.getElementById('ackAction').value.trim()
+        });
+    }
+
+    function loadPendingReport() {
+      const filters = {
+        employeeEmail: document.getElementById('repEmp').value,
+        status: document.getElementById('repStatus').value,
+        priority: document.getElementById('repPrio').value
+      };
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) return showMsg(res ? res.message : 'Failed to generate report.', true);
+          lastReportCsv = res.csv || '';
+          const tb = document.getElementById('reportBody');
+          tb.innerHTML = '';
+          if (!res.rows.length) {
+            const tr = document.createElement('tr'); const td = document.createElement('td');
+            td.colSpan = 10; td.textContent = 'No tasks match filters.'; tr.appendChild(td); tb.appendChild(tr); return;
+          }
+          res.rows.forEach(function (r) {
+            const tr = document.createElement('tr');
+            [r.taskId, r.taskName].forEach(function (v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+            const tdP = document.createElement('td'); tdP.appendChild(statusPill(r.priority)); tr.appendChild(tdP);
+            [r.employeeName, r.cycleId, r.dueDisplay].forEach(function (v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+            const tdS = document.createElement('td'); tdS.appendChild(statusPill(r.status)); tr.appendChild(tdS);
+            [String(r.hoursDelta), r.notificationState, r.lastVerificationStatus].forEach(function (v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+            tb.appendChild(tr);
+          });
+        })
+        .withFailureHandler(function (err) { showMsg('Report error: ' + err.message, true); })
+        .api_getPendingTaskReport(filters);
+    }
+
+    function downloadReportCsv() {
+      if (!lastReportCsv) return showMsg('Generate the Pending Task Report first.', true);
+      const blob = new Blob([lastReportCsv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'OpsPilot360_Pending_Task_Report.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    window.addEventListener('DOMContentLoaded', loadSummary);
+  </script>
+</body>
+</html>

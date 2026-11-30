@@ -1,0 +1,13 @@
+# Troubleshooting Guide — OpsPilot 360
+
+| Issue | Likely Cause | Fix |
+|---|---|---|
+| **`Allo Ops` menu missing** | Sheet freshly imported or script unsaved. | Refresh browser tab and wait 5 seconds. Confirm `12_WebAppAndMenu.gs` saved cleanly in **Extensions → Apps Script**. |
+| **`AUTH_IDENTITY_UNAVAILABLE` in Web App or `onEdit`** | Personal `@gmail.com` Web App running as owner returns blank `Session.getActiveUser()`, or non-owner `onEdit` lacked `e.user`. Security fails closed intentionally. | For **Personal Gmail prototype**, open the Google Sheet directly and use **Allo Ops** menu modals (`Employee Workspace Portal`, `Manager Console`, `Admin Console`). Multi-user Web App SSO requires **Google Workspace** (`Access: DOMAIN`). |
+| **`AUTH_NOT_REGISTERED`** | Signed-in Google email is not listed in `System Settings!F5:J` (and is not the Spreadsheet Owner). | Admin opens **Allo Ops → Open Admin Console → Users & Roles** (or `System Settings!F5:J`) and registers the user's exact Google email with `Active = TRUE`. |
+| **`AUTH_USER_INACTIVE`** | User exists in `System Settings!F5:J` with `Active = FALSE`. | Admin re-activates the user in **Users & Roles** or `System Settings!J`. |
+| **`PROTECTED_RANGE_WRITE_BLOCKED` / `trying to edit a protected cell`** | A non-owner collaborator tried writing to a protected sheet directly or via a container modal running under their own non-owner permissions. | On personal Gmail prototype, operate as the **Spreadsheet Owner** in **Allo Ops** modals, or use `Employee Workspace!B6:I6 -> H6` if `e.user` is verified. Multi-user isolation requires Google Workspace Web App (`Execute as: Me`). |
+| **`MISSING_WHATSAPP_PROOF` on Daily Task** | WhatsApp checkbox ticked without entering an update reference/proof in `G6` / `Proof Ref`. | Enter at least 3 characters describing the WhatsApp update (e.g., *"Posted 5:30 PM update in Ops WhatsApp"*) or attach a screenshot. |
+| **No real emails arriving** | `TEST_MODE` defaults to `TRUE` (`MOCK_TEST_LOGGED`) and `ALLOW_REAL_TEST_EMAILS` defaults to `FALSE`. | Expected safe behavior during testing! Inspect `Escalation Log` (`Delivery Mode = MOCK_TEST_LOGGED`) and `Audit Log`. For production, configure real authorized emails and set `TEST_MODE = FALSE`. |
+| **Trigger health shows `STALE ALERT` or `PENDING SETUP`** | Time-driven triggers not installed or paused. | Run **Allo Ops → Admin & Setup → 3. Install / Repair Automation Triggers** and **4. Run SLA & Escalation Automation Now**. |
+| **Changes to `.gs`/`.html` not visible in Web App** | Old deployment version cached. | In Apps Script editor: **Deploy → Manage deployments → Edit (pencil) → New version → Deploy**. |

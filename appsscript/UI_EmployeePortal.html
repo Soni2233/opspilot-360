@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpsPilot 360 — Employee Workspace</title>
+  <style>
+    :root {
+      --navy: #1B365D; --slate: #2C5282; --teal: #0D9488;
+      --bg: #F1F5F9; --card: #FFFFFF; --border: #CBD5E1; --text: #1E293B; --muted: #64748B;
+      --green-bg: #DCFCE7; --green-fg: #166534;
+      --yellow-bg: #FEF9C3; --yellow-fg: #854D0E;
+      --red-bg: #FEE2E2; --red-fg: #991B1B;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+    .topbar { background: var(--navy); color: #FFF; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .topbar h1 { margin: 0; font-size: 18px; }
+    .topbar .sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+    .nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav-link { color: #FFF; text-decoration: none; font-size: 12px; background: rgba(255,255,255,0.12); padding: 5px 10px; border-radius: 6px; }
+    .badge-user { background: rgba(255,255,255,0.2); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .container { max-width: 980px; margin: 16px auto; padding: 0 14px 28px; }
+    .banner-test { background: var(--yellow-bg); color: var(--yellow-fg); border: 1px solid #FDE047; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: 600; display: none; }
+    .banner-overdue { background: var(--red-bg); color: var(--red-fg); border: 1px solid #FCA5A5; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: 600; display: none; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .kpi .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--navy); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--navy); border-bottom: 1px solid #E2E8F0; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #E2E8F0; vertical-align: middle; }
+    th { background: #F8FAFC; color: #334155; font-weight: 700; font-size: 12px; text-transform: uppercase; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .st-Pending, .st-Late, .st-Medium, .st-PendingVerification { background: var(--yellow-bg); color: var(--yellow-fg); }
+    .st-Overdue, .st-High, .st-Rejected { background: var(--red-bg); color: var(--red-fg); }
+    .st-Completed, .st-OnTime, .st-Verified { background: var(--green-bg); color: var(--green-fg); }
+    .st-Low { background: #E0F2FE; color: #075985; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-weight: 600; font-size: 13px; color: #334155; }
+    input[type="text"], select, textarea { padding: 9px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; }
+    .wa-box { background: #ECFDF5; border: 1px solid #6EE7B7; border-radius: 8px; padding: 12px; display: flex; align-items: center; gap: 10px; }
+    .wa-box input { width: 18px; height: 18px; }
+    .btn { background: var(--teal); color: #FFF; border: none; padding: 9px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; background: var(--slate); }
+    .btn-secondary { background: #475569; }
+    .msg { padding: 10px 12px; border-radius: 6px; margin-top: 10px; display: none; font-weight: 600; }
+    .msg.ok { background: var(--green-bg); color: var(--green-fg); border: 1px solid #86EFAC; display: block; }
+    .msg.err { background: var(--red-bg); color: var(--red-fg); border: 1px solid #FCA5A5; display: block; }
+    .muted { color: var(--muted); font-size: 12px; }
+    @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } .form-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>OpsPilot 360 — Employee Workspace</h1>
+      <div class="sub">Single Operating Location for Recurring Task Completions (Asia/Kolkata)</div>
+    </div>
+    <div class="nav-right">
+      <span id="navLinks"></span>
+      <div id="userBadge" class="badge-user">Authenticating...</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div id="testModeBanner" class="banner-test"></div>
+    <div id="overdueBanner" class="banner-overdue"></div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">Assigned Active</div><div id="kpiAssigned" class="val">0</div></div>
+      <div class="kpi"><div class="label">Pending</div><div id="kpiPending" class="val">0</div></div>
+      <div class="kpi"><div class="label">Overdue</div><div id="kpiOverdue" class="val" style="color:#991B1B;">0</div></div>
+      <div class="kpi"><div class="label">My Completed</div><div id="kpiCompleted" class="val" style="color:#166534;">0</div></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>1. My Assigned Tasks</span>
+        <button class="btn btn-sm btn-secondary" onclick="loadData()">Refresh</button>
+      </h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Task ID</th><th>Task Name</th><th>Priority</th><th>Frequency</th><th>Cycle ID</th><th>Due Date (IST)</th><th>Status</th><th>Last Verification</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="tasksBody">
+            <tr><td colspan="9" class="muted">Loading tasks...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span>2. Submit Task Completion (Single Submission Process)</span></h2>
+      <form id="completionForm" onsubmit="submitCompletion(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="taskSelect">Select Active Task</label>
+            <select id="taskSelect" onchange="onTaskChange()" required></select>
+          </div>
+          <div class="form-group">
+            <label for="cycleDisplay">Current Cycle ID (Auto-Locked)</label>
+            <input type="text" id="cycleDisplay" readonly style="background:#F8FAFC;" />
+          </div>
+
+          <div id="portalGroup" class="form-group">
+            <label for="ticketId">Ticket ID <span style="color:#DC2626;">*</span></label>
+            <input type="text" id="ticketId" placeholder="e.g., PORTAL-2026-1042" maxlength="63" />
+            <span class="muted">Required for portal tasks (3-63 chars: letters, digits, -, _, ., /, #)</span>
+          </div>
+
+          <div id="whatsappGroup" class="form-group full" style="display:none;">
+            <div class="wa-box">
+              <input type="checkbox" id="whatsappShared" />
+              <div>
+                <label for="whatsappShared" style="cursor:pointer;">I confirm the Daily Operations Update has been shared on WhatsApp</label>
+                <div class="muted">No Ticket ID is required for Daily Operations Update, but a WhatsApp update reference or proof is required below.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="proofRef">Completion Proof / WhatsApp Update Reference <span style="color:#DC2626;">*</span></label>
+            <input type="text" id="proofRef" placeholder="WhatsApp message timestamp/link or portal proof reference" maxlength="500" />
+          </div>
+
+          <div class="form-group">
+            <label for="proofFile">Optional Proof Attachment (Drive Upload, Max 5 MB)</label>
+            <input type="file" id="proofFile" accept=".png,.jpg,.jpeg,.pdf,.txt,.csv,.xlsx,.docx" />
+          </div>
+
+          <div class="form-group full">
+            <label for="remarks">Completion Remarks (Optional)</label>
+            <textarea id="remarks" rows="2" maxlength="500" placeholder="Add operational notes, blockers, or context for your manager..."></textarea>
+          </div>
+
+          <div class="form-group full" style="flex-direction:row; justify-content:space-between; align-items:center;">
+            <span id="sopHint" class="muted">Select a task above to view instructions.</span>
+            <button id="submitBtn" type="submit" class="btn">Submit Completion</button>
+          </div>
+        </div>
+      </form>
+      <div id="formMsg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2><span>3. My Completion History &amp; Manager Verification</span></h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Completion ID</th><th>Task</th><th>Priority</th><th>Cycle ID</th><th>Completed At (IST)</th><th>Ticket / Method</th><th>Timeliness</th><th>Verification</th><th>Proof / Remarks</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="9" class="muted">Loading history...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = { tasks: [], completions: [], actor: null };
+    let currentSubmissionToken = makeToken();
+
+    function makeToken() {
+      if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+      return 'tok-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+    }
+
+    function setMsg(text, isError) {
+      const box = document.getElementById('formMsg');
+      box.textContent = text;
+      box.className = 'msg ' + (isError ? 'err' : 'ok');
+    }
+
+    function clearMsg() {
+      const box = document.getElementById('formMsg');
+      box.textContent = '';
+      box.className = 'msg';
+    }
+
+    function pill(text) {
+      const sp = document.createElement('span');
+      const cls = String(text || '').replace(/\s+/g, '');
+      sp.className = 'pill st-' + cls;
+      sp.textContent = text || '—';
+      return sp;
+    }
+
+    function loadData() {
+      google.script.run
+        .withSuccessHandler(renderData)
+        .withFailureHandler(function (err) {
+          setMsg('Failed to load workspace: ' + (err && err.message ? err.message : err), true);
+        })
+        .api_getEmployeePortalData();
+    }
+
+    function renderData(res) {
+      if (!res || !res.ok) {
+        document.getElementById('userBadge').textContent = 'Access Error';
+        setMsg(res && res.message ? res.message : 'Unable to authenticate user.', true);
+        return;
+      }
+
+      state = res;
+      document.getElementById('userBadge').textContent = res.actor.name + ' (' + res.actor.role + ')';
+      renderNavLinks(res.navUrls || {});
+
+      const testBanner = document.getElementById('testModeBanner');
+      if (res.isTestMode) {
+        testBanner.style.display = 'block';
+        testBanner.textContent = 'TEST MODE ACTIVE — Mock notification logging enabled. Effective IST Clock: ' + res.effectiveNow;
+      } else {
+        testBanner.style.display = 'none';
+      }
+
+      const activeTasks = res.tasks.filter(function (t) { return t.active; });
+      const pendingCount = activeTasks.filter(function (t) { return t.currentStatus === 'Pending'; }).length;
+      const overdueTasks = activeTasks.filter(function (t) { return t.currentStatus === 'Overdue'; });
+      const rejectedTasks = activeTasks.filter(function (t) { return t.lastVerificationStatus === 'Rejected'; });
+
+      document.getElementById('kpiAssigned').textContent = String(activeTasks.length);
+      document.getElementById('kpiPending').textContent = String(pendingCount);
+      document.getElementById('kpiOverdue').textContent = String(overdueTasks.length);
+      document.getElementById('kpiCompleted').textContent = String(res.completions.length);
+
+      const overdueBanner = document.getElementById('overdueBanner');
+      const alerts = [];
+      if (overdueTasks.length > 0) {
+        alerts.push(overdueTasks.length + ' overdue task(s): ' + overdueTasks.map(function (t) { return t.taskName + ' (due ' + t.currentDueDisplay + ')'; }).join('; '));
+      }
+      if (rejectedTasks.length > 0) {
+        alerts.push('Previous completion REJECTED by Manager for: ' + rejectedTasks.map(function (t) { return t.taskName; }).join(', ') + ' — see Verification history below.');
+      }
+      if (alerts.length) {
+        overdueBanner.style.display = 'block';
+        overdueBanner.textContent = 'ATTENTION: ' + alerts.join(' | ');
+      } else {
+        overdueBanner.style.display = 'none';
+      }
+
+      renderTasksTable(activeTasks);
+      populateTaskSelect(activeTasks);
+      renderHistoryTable(res.completions);
+    }
+
+    function renderNavLinks(urls) {
+      const span = document.getElementById('navLinks');
+      span.innerHTML = '';
+      function addLink(href, label) {
+        if (!href) return;
+        const a = document.createElement('a');
+        a.href = href;
+        a.target = '_top';
+        a.className = 'nav-link';
+        a.textContent = label;
+        span.appendChild(a);
+      }
+      addLink(urls.manager, 'Manager Console');
+      addLink(urls.admin, 'Admin Console');
+    }
+
+    function renderTasksTable(tasks) {
+      const tbody = document.getElementById('tasksBody');
+      tbody.innerHTML = '';
+      if (!tasks.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 9; td.className = 'muted';
+        td.textContent = 'No active tasks assigned to your account.';
+        tr.appendChild(td); tbody.appendChild(tr);
+        return;
+      }
+
+      tasks.forEach(function (t) {
+        const tr = document.createElement('tr');
+        const freqLabel = t.frequencyType === 'DAILY_WORKING_DAY' ? 'Daily working day' : ('Every ' + t.frequencyDays + ' days');
+
+        const tdId = document.createElement('td'); tdId.textContent = t.taskId; tr.appendChild(tdId);
+        const tdName = document.createElement('td'); tdName.textContent = t.taskName; tr.appendChild(tdName);
+        const tdPrio = document.createElement('td'); tdPrio.appendChild(pill(t.priority)); tr.appendChild(tdPrio);
+        const tdFreq = document.createElement('td'); tdFreq.textContent = freqLabel; tr.appendChild(tdFreq);
+        const tdCyc = document.createElement('td'); tdCyc.textContent = t.currentCycleId; tr.appendChild(tdCyc);
+        const tdDue = document.createElement('td'); tdDue.textContent = t.currentDueDisplay; tr.appendChild(tdDue);
+
+        const tdStatus = document.createElement('td'); tdStatus.appendChild(pill(t.currentStatus)); tr.appendChild(tdStatus);
+        const tdVer = document.createElement('td');
+        if (t.lastVerificationStatus) tdVer.appendChild(pill(t.lastVerificationStatus));
+        else tdVer.textContent = '—';
+        tr.appendChild(tdVer);
+
+        const tdAction = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'btn btn-sm'; btn.textContent = 'Complete';
+        btn.onclick = function () {
+          document.getElementById('taskSelect').value = t.taskId;
+          onTaskChange();
+          document.getElementById('completionForm').scrollIntoView({ behavior: 'smooth' });
+        };
+        tdAction.appendChild(btn);
+        tr.appendChild(tdAction);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function populateTaskSelect(tasks) {
+      const sel = document.getElementById('taskSelect');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      if (!tasks.length) {
+        const opt = document.createElement('option'); opt.value = ''; opt.textContent = 'No active tasks'; sel.appendChild(opt);
+        onTaskChange(); return;
+      }
+      tasks.forEach(function (t) {
+        const opt = document.createElement('option');
+        opt.value = t.taskId;
+        opt.textContent = t.taskId + ' — ' + t.taskName + ' [' + t.priority + ' | ' + t.currentStatus + ']';
+        sel.appendChild(opt);
+      });
+      if (prev && tasks.some(function (t) { return t.taskId === prev; })) {
+        sel.value = prev;
+      }
+      onTaskChange();
+    }
+
+    function onTaskChange() {
+      const taskId = document.getElementById('taskSelect').value;
+      const task = state.tasks.find(function (t) { return t.taskId === taskId; });
+      const cycleInput = document.getElementById('cycleDisplay');
+      const portalGroup = document.getElementById('portalGroup');
+      const whatsappGroup = document.getElementById('whatsappGroup');
+      const ticketInput = document.getElementById('ticketId');
+      const sopHint = document.getElementById('sopHint');
+
+      if (!task) {
+        cycleInput.value = ''; portalGroup.style.display = 'none'; whatsappGroup.style.display = 'none';
+        sopHint.textContent = 'No task selected.'; return;
+      }
+
+      cycleInput.value = task.currentCycleId;
+      sopHint.textContent = task.sopNotes || ('Assigned to ' + task.employeeName + ' — Due ' + task.currentDueDisplay);
+
+      if (task.requiresTicketId) {
+        portalGroup.style.display = 'flex'; whatsappGroup.style.display = 'none'; ticketInput.required = true;
+      } else {
+        portalGroup.style.display = 'none'; whatsappGroup.style.display = 'flex'; ticketInput.required = false; ticketInput.value = '';
+      }
+    }
+
+    function renderHistoryTable(items) {
+      const tbody = document.getElementById('historyBody');
+      tbody.innerHTML = '';
+      if (!items.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 9; td.className = 'muted'; td.textContent = 'No completion entries recorded yet.';
+        tr.appendChild(td); tbody.appendChild(tr);
+        return;
+      }
+
+      items.forEach(function (c) {
+        const tr = document.createElement('tr');
+        const methodText = c.ticketId && c.ticketId !== 'N/A (Daily Task)' ? c.ticketId : (c.whatsappShared ? 'WhatsApp Shared' : 'Submitted');
+        [c.completionId, c.taskName].forEach(function (v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+
+        const tdPr = document.createElement('td'); tdPr.appendChild(pill(c.priority || 'Medium')); tr.appendChild(tdPr);
+        [c.cycleId, c.completedAtDisplay, methodText].forEach(function (v) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+
+        const tdTime = document.createElement('td');
+        tdTime.appendChild(pill(c.timeliness === 'On Time' ? 'OnTime' : 'Late'));
+        tr.appendChild(tdTime);
+
+        const tdVer = document.createElement('td');
+        tdVer.appendChild(pill(c.verificationStatus || 'Pending Verification'));
+        if (c.managerRemarks) {
+          const d = document.createElement('div'); d.className = 'muted'; d.textContent = c.managerRemarks; tdVer.appendChild(d);
+        }
+        tr.appendChild(tdVer);
+
+        const tdProof = document.createElement('td');
+        if (c.driveFileUrl) {
+          const a = document.createElement('a'); a.href = c.driveFileUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'View Proof';
+          tdProof.appendChild(a);
+        }
+        const txt = document.createElement('div');
+        txt.textContent = (c.proofRef || '') + (c.remarks ? ' | Remarks: ' + c.remarks : '');
+        tdProof.appendChild(txt);
+        tr.appendChild(tdProof);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function submitCompletion(ev) {
+      ev.preventDefault();
+      clearMsg();
+      const taskId = document.getElementById('taskSelect').value;
+      const cycleId = document.getElementById('cycleDisplay').value;
+      const task = state.tasks.find(function (t) { return t.taskId === taskId; });
+      if (!task) {
+        setMsg('Please select an active task.', true); return;
+      }
+
+      const payload = {
+        taskId: taskId,
+        cycleId: cycleId,
+        ticketId: document.getElementById('ticketId').value.trim(),
+        whatsappShared: document.getElementById('whatsappShared').checked,
+        proofRef: document.getElementById('proofRef').value.trim(),
+        remarks: document.getElementById('remarks').value.trim(),
+        submissionToken: currentSubmissionToken,
+        proofFile: null
+      };
+
+      const fileInput = document.getElementById('proofFile');
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+
+      const sendRpc = function () {
+        google.script.run
+          .withSuccessHandler(function (res) {
+            btn.disabled = false;
+            btn.textContent = 'Submit Completion';
+            if (!res || !res.ok) {
+              setMsg(res && res.message ? res.message : 'Submission rejected.', true);
+              return;
+            }
+            currentSubmissionToken = makeToken();
+            document.getElementById('ticketId').value = '';
+            document.getElementById('whatsappShared').checked = false;
+            document.getElementById('proofRef').value = '';
+            document.getElementById('remarks').value = '';
+            fileInput.value = '';
+            setMsg('Completed ' + res.closedCycleId + ' (' + res.timeliness + '). Next cycle ' + res.nextCycleId + ' due ' + res.nextDueDisplay + '.', false);
+            loadData();
+          })
+          .withFailureHandler(function (err) {
+            btn.disabled = false;
+            btn.textContent = 'Submit Completion';
+            setMsg('Submission error: ' + (err && err.message ? err.message : err), true);
+          })
+          .api_submitEmployeeCompletion(payload);
+      };
+
+      if (fileInput.files && fileInput.files.length > 0) {
+        const f = fileInput.files[0];
+        if (f.size > 5 * 1024 * 1024) {
+          btn.disabled = false; btn.textContent = 'Submit Completion';
+          setMsg('Proof file exceeds 5 MB limit.', true); return;
+        }
+        const reader = new FileReader();
+        reader.onload = function () {
+          const dataUrl = String(reader.result || '');
+          const base64 = dataUrl.indexOf(',') !== -1 ? dataUrl.split(',')[1] : dataUrl;
+          payload.proofFile = { name: f.name, mimeType: f.type || 'application/octet-stream', base64: base64 };
+          sendRpc();
+        };
+        reader.readAsDataURL(f);
+      } else {
+        sendRpc();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', loadData);
+  </script>
+</body>
+</html>

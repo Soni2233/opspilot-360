@@ -1,0 +1,13 @@
+# Local Apps Script CLI binding (use .clasp.json.example as template)
+.clasp.json
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS & Editor metadata
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

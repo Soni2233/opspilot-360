@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpsPilot 360 — Admin Control Center</title>
+  <style>
+    :root {
+      --navy: #1B365D; --slate: #2C5282; --teal: #0D9488;
+      --bg: #F1F5F9; --card: #FFFFFF; --border: #CBD5E1; --text: #1E293B; --muted: #64748B;
+      --green-bg: #DCFCE7; --green-fg: #166534; --red-bg: #FEE2E2; --red-fg: #991B1B;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
+    .topbar { background: var(--navy); color: #FFF; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .topbar h1 { margin: 0; font-size: 18px; }
+    .nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav-link { color: #FFF; text-decoration: none; font-size: 12px; background: rgba(255,255,255,0.12); padding: 5px 10px; border-radius: 6px; }
+    .badge { background: rgba(255,255,255,0.2); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .tabs { background: #FFF; border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn { background: none; border: none; padding: 12px 16px; font-weight: 600; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; }
+    .tab-btn.active { color: var(--navy); border-bottom-color: var(--teal); }
+    .container { max-width: 1050px; margin: 16px auto; padding: 0 14px 28px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--navy); border-bottom: 1px solid #E2E8F0; padding-bottom: 6px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    label { font-weight: 600; font-size: 12px; display: block; margin-bottom: 4px; }
+    input[type="text"], input[type="number"], select { width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #E2E8F0; }
+    th { background: #F8FAFC; font-weight: 700; text-transform: uppercase; font-size: 11px; }
+    .btn { background: var(--teal); color: #FFF; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 12px; }
+    .btn-slate { background: var(--slate); }
+    .btn-danger { background: #DC2626; }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+    .msg { padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; display: none; font-weight: 600; }
+    .msg.ok { background: var(--green-bg); color: var(--green-fg); display: block; }
+    .msg.err { background: var(--red-bg); color: var(--red-fg); display: block; }
+    pre { background: #0F172A; color: #E2E8F0; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; max-height: 360px; }
+    @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>OpsPilot 360 — Admin Control Center</h1>
+      <div style="font-size:12px;opacity:0.85;">Task Master, RBAC Users, SLA &amp; Working Days, Test Mode, Triggers &amp; Audit</div>
+    </div>
+    <div class="nav-right">
+      <span id="navLinks"></span>
+      <div id="adminBadge" class="badge">Authenticating...</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('tasks', this)">Task Master</button>
+    <button class="tab-btn" onclick="switchTab('users', this)">Users &amp; Roles</button>
+    <button class="tab-btn" onclick="switchTab('settings', this)">SLA, Recurrence &amp; Test Mode</button>
+    <button class="tab-btn" onclick="switchTab('ops', this)">Automation, Tests &amp; Audit</button>
+  </div>
+
+  <div class="container">
+    <div id="adminMsg" class="msg"></div>
+
+    <!-- TAB 1: TASK MASTER -->
+    <div id="tab-tasks" class="panel active">
+      <div class="card">
+        <h2>Add / Edit / Reassign Recurring Task</h2>
+        <form onsubmit="saveTaskForm(event)">
+          <div class="grid">
+            <div><label>Task ID (Blank = New)</label><input type="text" id="tId" placeholder="Auto-generated" readonly style="background:#F8FAFC;" /></div>
+            <div><label>Task Name *</label><input type="text" id="tName" required /></div>
+            <div><label>Category</label>
+              <select id="tCategory"><option value="Portal Task">Portal Task</option><option value="Daily WhatsApp">Daily WhatsApp</option></select>
+            </div>
+            <div><label>Priority</label>
+              <select id="tPriority"><option value="High">High</option><option value="Medium" selected>Medium</option><option value="Low">Low</option></select>
+            </div>
+            <div><label>Employee Email *</label><input type="text" id="tEmpEmail" required /></div>
+            <div><label>Employee Name *</label><input type="text" id="tEmpName" required /></div>
+            <div><label>Manager Email *</label><input type="text" id="tMgrEmail" required /></div>
+            <div><label>Frequency Type</label>
+              <select id="tFreqType"><option value="EVERY_N_DAYS">EVERY_N_DAYS</option><option value="DAILY_WORKING_DAY">DAILY_WORKING_DAY</option></select>
+            </div>
+            <div><label>Frequency Days</label><input type="number" id="tFreqDays" min="1" max="365" value="7" /></div>
+            <div><label>Due Time (HH:MM IST)</label><input type="text" id="tDueTime" value="18:00" /></div>
+            <div><label>Requires Ticket ID</label>
+              <select id="tReqTicket"><option value="true">TRUE (Portal)</option><option value="false">FALSE (Daily)</option></select>
+            </div>
+            <div><label>Active</label>
+              <select id="tActive"><option value="true">TRUE</option><option value="false">FALSE</option></select>
+            </div>
+            <div style="grid-column: 1 / -1;"><label>Override Due DateTime (IST, Optional — blank auto-calculates / preserves)</label><input type="text" id="tDueIso" placeholder="e.g., 2026-12-10 18:00 or 2026-12-10T18:00:00+05:30" /></div>
+            <div style="grid-column: 1 / -1;"><label>SOP Notes</label><input type="text" id="tNotes" /></div>
+          </div>
+          <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn btn-slate" onclick="resetTaskForm()">New Task</button>
+            <button type="submit" class="btn">Save Task</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Configured Tasks</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Priority</th><th>Employee</th><th>Frequency</th><th>Cycle</th><th>Due (IST)</th><th>Status</th><th>Active</th><th>Actions</th></tr></thead>
+            <tbody id="adminTasksBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: USERS -->
+    <div id="tab-users" class="panel">
+      <div class="card">
+        <h2>Add / Update User Role (Replace *.test.local before production)</h2>
+        <form onsubmit="saveUserForm(event)">
+          <div class="grid">
+            <div><label>Google Email *</label><input type="text" id="uEmail" required /></div>
+            <div><label>Display Name *</label><input type="text" id="uName" required /></div>
+            <div><label>Role</label><select id="uRole"><option value="Employee">Employee</option><option value="Manager">Manager</option><option value="Admin">Admin</option></select></div>
+            <div><label>Manager Email</label><input type="text" id="uMgr" /></div>
+            <div><label>Active</label><select id="uActive"><option value="true">TRUE</option><option value="false">FALSE</option></select></div>
+          </div>
+          <div style="margin-top:10px;text-align:right;"><button type="submit" class="btn">Save User</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>User Directory</h2>
+        <table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Manager</th><th>Active</th><th>Edit</th></tr></thead><tbody id="usersBody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- TAB 3: SETTINGS -->
+    <div id="tab-settings" class="panel">
+      <div class="card">
+        <h2>SLA Timings, Working Days, Contacts &amp; Test Mode Configuration</h2>
+        <form onsubmit="saveSettingsForm(event)">
+          <div class="grid">
+            <div><label>WORKING_DAYS (1=Mon..7=Sun)</label><input type="text" id="s_WORKING_DAYS" /></div>
+            <div><label>HOLIDAY_DATES (comma yyyy-MM-dd)</label><input type="text" id="s_HOLIDAY_DATES" /></div>
+            <div><label>RECURRENCE_ANCHOR_MODE</label><select id="s_RECURRENCE_ANCHOR_MODE"><option value="FROM_COMPLETION">FROM_COMPLETION</option><option value="FIXED_SCHEDULE">FIXED_SCHEDULE</option></select></div>
+            <div><label>MGR_FIRST_ALERT_HOURS</label><input type="number" id="s_MGR_FIRST_ALERT_HOURS" min="0" max="72" /></div>
+            <div><label>MGR_FOLLOWUP_HOURS</label><input type="number" id="s_MGR_FOLLOWUP_HOURS" min="1" max="168" /></div>
+            <div><label>LEADERSHIP_ESCALATION_HOURS</label><input type="number" id="s_LEADERSHIP_ESCALATION_HOURS" min="1" max="336" /></div>
+            <div><label>MGR_ACK_ESCALATION_HOURS</label><input type="number" id="s_MGR_ACK_ESCALATION_HOURS" min="1" max="168" /></div>
+            <div><label>DEFAULT_MANAGER_EMAIL</label><input type="text" id="s_DEFAULT_MANAGER_EMAIL" /></div>
+            <div><label>MANAGER_EMAILS</label><input type="text" id="s_MANAGER_EMAILS" /></div>
+            <div><label>LEADERSHIP_EMAILS</label><input type="text" id="s_LEADERSHIP_EMAILS" /></div>
+            <div><label>ADMIN_ALERT_EMAILS</label><input type="text" id="s_ADMIN_ALERT_EMAILS" /></div>
+            <div><label>EMAIL_SENDING_ENABLED</label><select id="s_EMAIL_SENDING_ENABLED"><option value="TRUE">TRUE</option><option value="FALSE">FALSE</option></select></div>
+            <div><label>TEST_MODE (Default TRUE)</label><select id="s_TEST_MODE"><option value="TRUE">TRUE</option><option value="FALSE">FALSE</option></select></div>
+            <div><label>ALLOW_REAL_TEST_EMAILS</label><select id="s_ALLOW_REAL_TEST_EMAILS"><option value="FALSE">FALSE (Mock Only)</option><option value="TRUE">TRUE</option></select></div>
+            <div><label>TEST_EMAIL_RECIPIENT</label><input type="text" id="s_TEST_EMAIL_RECIPIENT" /></div>
+            <div><label>SIMULATED_NOW_ISO (IST)</label><input type="text" id="s_SIMULATED_NOW_ISO" placeholder="2026-12-01T19:00:00+05:30" /></div>
+            <div><label>WEB_APP_URL</label><input type="text" id="s_WEB_APP_URL" /></div>
+          </div>
+          <div style="margin-top:12px;text-align:right;"><button type="submit" class="btn">Save Settings</button></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- TAB 4: OPS & TESTS -->
+    <div id="tab-ops" class="panel">
+      <div class="card">
+        <h2>Automation Controls, Drive Workspace &amp; Automated Test Suite</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <button class="btn" onclick="runAutomation()">Run SLA Automation Now</button>
+          <button class="btn btn-slate" onclick="installTriggers()">Install / Repair Triggers</button>
+          <button class="btn btn-slate" onclick="checkHealth()">Check Trigger &amp; Quota Health</button>
+          <button class="btn btn-slate" onclick="provisionDrive()">Provision Drive Folders</button>
+          <button class="btn" style="background:#7C3AED;" onclick="runTests()">Run Automated Test Suite (17 Scenarios)</button>
+        </div>
+        <div id="triggerSummary" style="margin-bottom:10px;font-weight:600;"></div>
+        <pre id="opsOutput">Ready.</pre>
+      </div>
+
+      <div class="card">
+        <h2>Recent Security, Mock Notification &amp; Audit Log</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Audit ID</th><th>Timestamp (IST)</th><th>Actor</th><th>Role</th><th>Action</th><th>Target</th><th>Outcome</th><th>Details</th></tr></thead>
+            <tbody id="auditBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(name, btn) {
+      document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('active'); });
+      document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function showMsg(txt, isErr) {
+      const el = document.getElementById('adminMsg');
+      el.textContent = txt;
+      el.className = 'msg ' + (isErr ? 'err' : 'ok');
+    }
+
+    function beginFormSubmit(form, busyLabel) {
+      if (!form || form.dataset.submitting === 'true') return null;
+      form.dataset.submitting = 'true';
+      const btn = form.querySelector('button[type="submit"]');
+      const prevLabel = btn ? btn.textContent : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = busyLabel || 'Saving...';
+      }
+      return function release() {
+        delete form.dataset.submitting;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevLabel;
+        }
+      };
+    }
+
+    function loadAdmin() {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            document.getElementById('adminBadge').textContent = 'Access Denied';
+            showMsg(res && res.message ? res.message : 'Admin role required.', true);
+            return;
+          }
+          document.getElementById('adminBadge').textContent = res.actor.name + ' (Admin)';
+          renderNavLinks(res.navUrls || {});
+          renderTasks(res.tasks || []);
+          renderUsers(res.users || []);
+          renderSettings(res.settings || {});
+          renderOps(res.triggerStatus, res.auditEntries || []);
+        })
+        .withFailureHandler(function (err) { showMsg('Error: ' + (err && err.message ? err.message : err), true); })
+        .api_getAdminConsoleData();
+    }
+
+    function renderNavLinks(urls) {
+      const span = document.getElementById('navLinks');
+      span.innerHTML = '';
+      function addLink(href, label) {
+        if (!href) return;
+        const a = document.createElement('a');
+        a.href = href;
+        a.target = '_top';
+        a.className = 'nav-link';
+        a.textContent = label;
+        span.appendChild(a);
+      }
+      addLink(urls.employee, 'Employee Portal');
+      addLink(urls.manager, 'Manager Console');
+    }
+
+    function renderTasks(tasks) {
+      const tb = document.getElementById('adminTasksBody');
+      tb.innerHTML = '';
+      tasks.forEach(function (t) {
+        const tr = document.createElement('tr');
+        const freq = t.frequencyType === 'DAILY_WORKING_DAY' ? 'Daily WD' : ('Every ' + t.frequencyDays + 'd');
+        [t.taskId, t.taskName, t.priority, t.employeeName, freq, t.currentCycleId, t.currentDueDisplay, t.currentStatus, String(t.active)].forEach(function (v) {
+          const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+        });
+        const tdAct = document.createElement('td');
+        const bEdit = document.createElement('button');
+        bEdit.className = 'btn btn-sm btn-slate'; bEdit.textContent = 'Edit';
+        bEdit.onclick = function () { editTask(t); };
+        const bToggle = document.createElement('button');
+        bToggle.className = 'btn btn-sm ' + (t.active ? 'btn-danger' : '');
+        bToggle.style.marginLeft = '4px';
+        bToggle.textContent = t.active ? 'Deactivate' : 'Activate';
+        bToggle.onclick = function () { toggleTask(t.taskId, !t.active); };
+        tdAct.appendChild(bEdit); tdAct.appendChild(bToggle);
+        tr.appendChild(tdAct);
+        tb.appendChild(tr);
+      });
+    }
+
+    function editTask(t) {
+      document.getElementById('tId').value = t.taskId;
+      document.getElementById('tName').value = t.taskName;
+      document.getElementById('tCategory').value = t.category;
+      document.getElementById('tPriority').value = t.priority || 'Medium';
+      document.getElementById('tEmpEmail').value = t.employeeEmail;
+      document.getElementById('tEmpName').value = t.employeeName;
+      document.getElementById('tMgrEmail').value = t.managerEmail;
+      document.getElementById('tFreqType').value = t.frequencyType;
+      document.getElementById('tFreqDays').value = t.frequencyDays;
+      document.getElementById('tDueTime').value = t.dueTime;
+      document.getElementById('tReqTicket').value = String(t.requiresTicketId);
+      document.getElementById('tActive').value = String(t.active);
+      document.getElementById('tDueIso').value = '';
+      document.getElementById('tNotes').value = t.sopNotes || '';
+    }
+
+    function resetTaskForm() {
+      document.getElementById('tId').value = '';
+      document.getElementById('tName').value = '';
+      document.getElementById('tEmpEmail').value = '';
+      document.getElementById('tEmpName').value = '';
+      document.getElementById('tMgrEmail').value = '';
+      document.getElementById('tFreqDays').value = '7';
+      document.getElementById('tDueTime').value = '18:00';
+      document.getElementById('tDueIso').value = '';
+      document.getElementById('tNotes').value = '';
+    }
+
+    function saveTaskForm(ev) {
+      ev.preventDefault();
+      const release = beginFormSubmit(ev.target, 'Saving Task...');
+      if (!release) return;
+      const dueOverride = document.getElementById('tDueIso').value.trim();
+      const payload = {
+        taskId: document.getElementById('tId').value.trim(),
+        taskName: document.getElementById('tName').value.trim(),
+        category: document.getElementById('tCategory').value,
+        priority: document.getElementById('tPriority').value,
+        employeeEmail: document.getElementById('tEmpEmail').value.trim(),
+        employeeName: document.getElementById('tEmpName').value.trim(),
+        managerEmail: document.getElementById('tMgrEmail').value.trim(),
+        frequencyType: document.getElementById('tFreqType').value,
+        frequencyDays: Number(document.getElementById('tFreqDays').value),
+        dueTime: document.getElementById('tDueTime').value.trim(),
+        requiresTicketId: document.getElementById('tReqTicket').value === 'true',
+        active: document.getElementById('tActive').value === 'true',
+        sopNotes: document.getElementById('tNotes').value.trim()
+      };
+      if (dueOverride) {
+        payload.currentDueAtIso = dueOverride;
+      }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          release();
+          if (!res || !res.ok) return showMsg(res ? res.message : 'Failed', true);
+          showMsg('Task saved: ' + res.taskId + ' (' + res.action + ')', false);
+          resetTaskForm(); loadAdmin();
+        })
+        .withFailureHandler(function (err) {
+          release();
+          showMsg(err && err.message ? err.message : String(err), true);
+        })
+        .api_saveTask(payload);
+    }
+
+    function toggleTask(taskId, nextActive) {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) return showMsg(res ? res.message : 'Failed', true);
+          showMsg('Updated ' + res.taskId + ' Active=' + res.active, false);
+          loadAdmin();
+        })
+        .withFailureHandler(function (err) { showMsg(err.message, true); })
+        .api_toggleTaskActive(taskId, nextActive);
+    }
+
+    function renderUsers(users) {
+      const tb = document.getElementById('usersBody');
+      tb.innerHTML = '';
+      users.forEach(function (u) {
+        const tr = document.createElement('tr');
+        [u.email, u.name, u.role, u.managerEmail, String(u.active)].forEach(function (v) {
+          const td = document.createElement('td'); td.textContent = v || '—'; tr.appendChild(td);
+        });
+        const td = document.createElement('td');
+        const b = document.createElement('button');
+        b.className = 'btn btn-sm btn-slate'; b.textContent = 'Edit';
+        b.onclick = function () {
+          document.getElementById('uEmail').value = u.email;
+          document.getElementById('uName').value = u.name;
+          document.getElementById('uRole').value = u.role;
+          document.getElementById('uMgr').value = u.managerEmail || '';
+          document.getElementById('uActive').value = String(u.active);
+        };
+        td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+      });
+    }
+
+    function saveUserForm(ev) {
+      ev.preventDefault();
+      const release = beginFormSubmit(ev.target, 'Saving User...');
+      if (!release) return;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          release();
+          if (!res || !res.ok) return showMsg(res ? res.message : 'Failed', true);
+          showMsg('Saved user ' + res.user.email + ' (' + res.user.role + ')', false);
+          loadAdmin();
+        })
+        .withFailureHandler(function (err) {
+          release();
+          showMsg(err && err.message ? err.message : String(err), true);
+        })
+        .api_upsertUser({
+          email: document.getElementById('uEmail').value.trim(),
+          name: document.getElementById('uName').value.trim(),
+          role: document.getElementById('uRole').value,
+          managerEmail: document.getElementById('uMgr').value.trim(),
+          active: document.getElementById('uActive').value === 'true'
+        });
+    }
+
+    function renderSettings(s) {
+      document.querySelectorAll('[id^="s_"]').forEach(function (el) {
+        const key = el.id.slice(2);
+        if (!Object.prototype.hasOwnProperty.call(s, key)) return;
+        let val = s[key] === null || s[key] === undefined ? '' : String(s[key]).trim();
+        if (el.tagName === 'SELECT') {
+          const upper = val.toUpperCase();
+          if (upper === 'TRUE' || upper === '1' || upper === 'YES') {
+            val = 'TRUE';
+          } else if (upper === 'FALSE' || upper === '0' || upper === 'NO') {
+            val = 'FALSE';
+          }
+          el.value = val;
+          if (el.selectedIndex === -1 && el.options.length > 0) {
+            el.selectedIndex = 0;
+          }
+        } else {
+          el.value = val;
+        }
+      });
+    }
+
+    function saveSettingsForm(ev) {
+      ev.preventDefault();
+      const release = beginFormSubmit(ev.target, 'Saving Settings...');
+      if (!release) return;
+      const updates = {};
+      document.querySelectorAll('[id^="s_"]').forEach(function (el) { updates[el.id.slice(2)] = el.value; });
+      google.script.run
+        .withSuccessHandler(function (res) {
+          release();
+          if (!res || !res.ok) return showMsg(res ? res.message : 'Failed', true);
+          showMsg('Updated settings: ' + res.updatedKeys.join(', '), false);
+          loadAdmin();
+        })
+        .withFailureHandler(function (err) {
+          release();
+          showMsg(err && err.message ? err.message : String(err), true);
+        })
+        .api_updateSettings(updates);
+    }
+
+    function renderOps(tStatus, audits) {
+      if (tStatus) {
+        document.getElementById('triggerSummary').textContent =
+          'Health: ' + tStatus.status + ' | Last Heartbeat: ' + tStatus.lastRunIst +
+          ' | Active Triggers: ' + (tStatus.installedHandlers || []).length +
+          ' | Mail Quota Remaining: ' + (tStatus.remainingMailQuota !== null ? tStatus.remainingMailQuota : 'N/A');
+      }
+      const tb = document.getElementById('auditBody');
+      tb.innerHTML = '';
+      audits.forEach(function (a) {
+        const tr = document.createElement('tr');
+        [a.auditId, a.timestamp, a.actorEmail, a.actorRole, a.actionType, a.targetEntity, a.outcome, a.details].forEach(function (v) {
+          const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+    }
+
+    function runAutomation() {
+      document.getElementById('opsOutput').textContent = 'Running SLA & escalation automation...';
+      google.script.run
+        .withSuccessHandler(function (res) { document.getElementById('opsOutput').textContent = JSON.stringify(res, null, 2); loadAdmin(); })
+        .withFailureHandler(function (e) { document.getElementById('opsOutput').textContent = 'ERROR: ' + e.message; })
+        .api_runAutomationNow();
+    }
+
+    function installTriggers() {
+      document.getElementById('opsOutput').textContent = 'Installing triggers...';
+      google.script.run
+        .withSuccessHandler(function (res) { document.getElementById('opsOutput').textContent = JSON.stringify(res, null, 2); loadAdmin(); })
+        .withFailureHandler(function (e) { document.getElementById('opsOutput').textContent = 'ERROR: ' + e.message; })
+        .api_installTriggers();
+    }
+
+    function checkHealth() {
+      document.getElementById('opsOutput').textContent = 'Checking trigger & mail quota health...';
+      google.script.run
+        .withSuccessHandler(function (res) { document.getElementById('opsOutput').textContent = JSON.stringify(res, null, 2); })
+        .withFailureHandler(function (e) { document.getElementById('opsOutput').textContent = 'ERROR: ' + e.message; })
+        .api_checkHealth();
+    }
+
+    function provisionDrive() {
+      document.getElementById('opsOutput').textContent = 'Provisioning Google Drive folders...';
+      google.script.run
+        .withSuccessHandler(function (res) { document.getElementById('opsOutput').textContent = JSON.stringify(res, null, 2); loadAdmin(); })
+        .withFailureHandler(function (e) { document.getElementById('opsOutput').textContent = 'ERROR: ' + e.message; })
+        .api_provisionDrive();
+    }
+
+    function runTests() {
+      document.getElementById('opsOutput').textContent = 'Executing OpsPilot 360 test suite in isolated sandbox spreadsheet...';
+      google.script.run
+        .withSuccessHandler(function (res) { document.getElementById('opsOutput').textContent = JSON.stringify(res, null, 2); })
+        .withFailureHandler(function (e) { document.getElementById('opsOutput').textContent = 'ERROR: ' + e.message; })
+        .api_runTestSuite({ sendRealTestEmails: false });
+    }
+
+    window.addEventListener('DOMContentLoaded', loadAdmin);
+  </script>
+</body>
+</html>
